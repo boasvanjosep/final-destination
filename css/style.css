@@ -1,0 +1,1093 @@
+/* ==========================================================================
+   CYBER TERMINAL PRANK INTERFACE - STYLESHEET
+   Retro Neon-Green CRT / Cyberpunk Aesthetic
+   ========================================================================== */
+
+:root {
+  --bg-void: #010902;
+  --bg-deep: #020e03;
+  --bg-panel: #021104;
+  --bg-panel-header: #031505;
+
+  --green-bright: #2dff49;
+  --green-primary: #22d93b;
+  --green-mid: #19a82d;
+  --green-dim: #0f6e1d;
+  --green-border: #1bb830;
+  --green-border-soft: rgba(27, 184, 48, 0.55);
+
+  --warn-amber: #ffbe2e;
+  --err-red: #ff4a4a;
+
+  /* Firewall node states (matching dark reddish-brown blocks in reference) */
+  --fw-locked-bg: #541a0d;
+  --fw-locked-border: #782714;
+  --fw-scan-bg: #8a4b08;
+  --fw-scan-border: #f0a126;
+  --fw-breached-bg: #0c4d17;
+  --fw-breached-border: #2dff49;
+
+  --glow-text: 0 0 6px rgba(45, 255, 73, 0.42);
+  --glow-strong: 0 0 12px rgba(45, 255, 73, 0.72);
+  --glow-box: 0 0 8px rgba(34, 217, 59, 0.16), inset 0 0 12px rgba(34, 217, 59, 0.06);
+
+  --font-mono: 'Consolas', 'Cascadia Mono', 'SFMono-Regular', 'Menlo', 'Monaco',
+               'Liberation Mono', 'MS Gothic', 'Yu Gothic', 'Meiryo', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  background-color: var(--bg-void);
+  background-image: radial-gradient(ellipse at 35% 30%, #031605 0%, #010902 72%, #000501 100%);
+  color: var(--green-primary);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.48;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Subtle CRT scanline & vignette overlay */
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 900;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.16) 3px,
+      rgba(0, 0, 0, 0.16) 4px
+    );
+  opacity: 0.55;
+}
+
+.glitch-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 950;
+  opacity: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   APP SHELL & OUTER WINDOW FRAME
+   ========================================================================== */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  padding: 6px 8px 4px;
+  gap: 4px;
+}
+
+.main-window {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--green-border);
+  background: rgba(2, 14, 3, 0.92);
+  box-shadow: var(--glow-box);
+  overflow: hidden;
+}
+
+.window-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px 8px;
+  border-bottom: 1px solid var(--green-border);
+  background: var(--bg-panel-header);
+  flex-shrink: 0;
+}
+
+.window-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--green-primary);
+  text-shadow: var(--glow-text);
+}
+
+.window-close {
+  background: transparent;
+  border: none;
+  color: var(--green-primary);
+  font-family: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  text-shadow: var(--glow-text);
+  transition: color 0.15s ease, text-shadow 0.15s ease;
+}
+
+.window-close:hover,
+.window-close:focus-visible {
+  color: var(--green-bright);
+  text-shadow: var(--glow-strong);
+  outline: none;
+}
+
+/* ==========================================================================
+   DESKTOP WORKSPACE GRID (~60% LEFT TERMINAL / ~40% RIGHT SIDEBAR)
+   ========================================================================== */
+
+.workspace-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(305px, 1fr);
+  gap: 14px;
+  padding: 12px 14px 10px 18px;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   MAIN TERMINAL PANE
+   ========================================================================== */
+
+.terminal-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.terminal-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--green-dim) transparent;
+}
+
+.terminal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.terminal-scroll::-webkit-scrollbar-track {
+  background: rgba(0, 20, 4, 0.4);
+}
+
+.terminal-scroll::-webkit-scrollbar-thumb {
+  background: var(--green-dim);
+  border: 1px solid var(--green-border-soft);
+}
+
+.terminal-intro {
+  margin-bottom: 14px;
+}
+
+.intro-line {
+  margin: 0 0 2px;
+  color: var(--green-primary);
+  text-shadow: var(--glow-text);
+  font-size: 0.94rem;
+}
+
+.command-guide {
+  list-style: none;
+  margin: 2px 0 18px;
+  padding: 0;
+  font-size: 0.94rem;
+  text-shadow: var(--glow-text);
+}
+
+.command-guide li {
+  margin: 1px 0;
+}
+
+.cmd-key {
+  color: var(--green-bright);
+}
+
+/* Double-bordered Protocol Banner Box matching reference screenshot */
+.protocol-box {
+  display: inline-block;
+  width: min(100%, 415px);
+  border: 1px solid var(--green-border);
+  padding: 3px;
+  margin-bottom: 6px;
+  box-shadow: 0 0 8px rgba(45, 255, 73, 0.18);
+  background: rgba(3, 22, 6, 0.45);
+}
+
+.protocol-inner {
+  border: 1px solid var(--green-border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.protocol-text {
+  text-align: center;
+  flex: 1 1 auto;
+}
+
+.protocol-title {
+  color: var(--green-primary);
+  text-shadow: var(--glow-text);
+  font-size: 0.94rem;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+}
+
+.protocol-version {
+  color: var(--green-primary);
+  text-shadow: var(--glow-text);
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+}
+
+.protocol-decor {
+  width: 6px;
+  align-self: stretch;
+  border-left: 2px solid var(--green-border);
+  border-right: 2px solid var(--green-border);
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+/* Terminal Log Output */
+.terminal-log {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.93rem;
+  word-break: break-word;
+}
+
+.log-line {
+  margin: 0;
+  white-space: pre-wrap;
+  text-shadow: var(--glow-text);
+  color: var(--green-primary);
+  animation: lineFadeIn 0.12s ease-out;
+}
+
+.log-line.log-cmd {
+  color: var(--green-bright);
+  margin-top: 8px;
+}
+
+.log-line.log-success {
+  color: var(--green-bright);
+}
+
+.log-line.log-warn {
+  color: var(--warn-amber);
+  text-shadow: 0 0 6px rgba(255, 190, 46, 0.45);
+}
+
+.log-line.log-error {
+  color: var(--err-red);
+  text-shadow: 0 0 6px rgba(255, 74, 74, 0.45);
+}
+
+.log-line.log-muted {
+  color: var(--green-mid);
+}
+
+.log-line.log-divider {
+  color: var(--green-dim);
+  margin: 4px 0;
+}
+
+@keyframes lineFadeIn {
+  from {
+    opacity: 0.25;
+    transform: translateY(1px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Live Progress Bar inside Terminal */
+.terminal-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  margin-bottom: 6px;
+  font-size: 0.93rem;
+  text-shadow: var(--glow-text);
+  flex-wrap: wrap;
+}
+
+.progress-prefix {
+  color: var(--green-primary);
+  white-space: nowrap;
+}
+
+.progress-bar-track {
+  position: relative;
+  width: min(210px, 52vw);
+  height: 15px;
+  border: 1px solid var(--green-dim);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(25, 168, 45, 0.18) 0px,
+      rgba(25, 168, 45, 0.18) 2px,
+      rgba(2, 16, 4, 0.9) 2px,
+      rgba(2, 16, 4, 0.9) 4px
+    );
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #16d930 0%, #2dff49 100%);
+  box-shadow: 0 0 10px rgba(45, 255, 73, 0.85);
+  transition: width 0.22s linear;
+}
+
+.progress-percent {
+  color: var(--green-bright);
+  min-width: 3.2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   RIGHT SIDEBAR (3 STACKED DASHBOARD PANELS)
+   ========================================================================== */
+
+.sidebar-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.sub-panel {
+  border: 1px solid var(--green-border);
+  background: rgba(2, 15, 4, 0.9);
+  box-shadow: var(--glow-box);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.memory-panel {
+  flex: 1.15 1 0;
+}
+
+.firewall-panel {
+  flex: 1 1 0;
+}
+
+.status-panel {
+  flex: 0 0 auto;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px 6px;
+  border-bottom: 1px solid var(--green-border-soft);
+  background: var(--bg-panel-header);
+  flex-shrink: 0;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--green-primary);
+  text-shadow: var(--glow-text);
+  letter-spacing: 0.03em;
+}
+
+.panel-close {
+  color: var(--green-primary);
+  font-size: 0.98rem;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.panel-body {
+  padding: 10px 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Panel 1: Memory Dump Hex Matrix */
+.memory-body {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.memory-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 3px 4px;
+  font-size: clamp(0.72rem, 0.92vw, 0.84rem);
+  line-height: 1.24;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  align-content: start;
+}
+
+.hex-byte {
+  color: var(--green-primary);
+  text-shadow: var(--glow-text);
+  text-align: center;
+  transition: color 0.14s ease, text-shadow 0.14s ease;
+}
+
+.hex-byte.flash {
+  color: #b8ffc2;
+  text-shadow: 0 0 8px rgba(184, 255, 194, 0.9);
+}
+
+/* Panel 2: Firewall Status 5x3 Grid */
+.firewall-body {
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 10px 12px;
+}
+
+.firewall-grid {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.fw-cell {
+  position: relative;
+  background-color: var(--fw-locked-bg);
+  border: 1px solid var(--fw-locked-border);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.45);
+  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.fw-cell.scanning {
+  background-color: var(--fw-scan-bg);
+  border-color: var(--fw-scan-border);
+  box-shadow: 0 0 10px rgba(240, 161, 38, 0.55), inset 0 0 8px rgba(255, 200, 90, 0.25);
+}
+
+.fw-cell.breached {
+  background-color: var(--fw-breached-bg);
+  border-color: var(--fw-breached-border);
+  box-shadow: 0 0 9px rgba(45, 255, 73, 0.5), inset 0 0 8px rgba(45, 255, 73, 0.22);
+}
+
+.fw-cell.pulse {
+  animation: fwPulse 0.45s ease-in-out;
+}
+
+@keyframes fwPulse {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.55);
+  }
+}
+
+/* Panel 3: System Status */
+.status-body {
+  padding: 10px 14px 12px;
+}
+
+.status-list {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.status-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+  text-shadow: var(--glow-text);
+}
+
+.status-row dt {
+  margin: 0;
+  color: var(--green-primary);
+}
+
+.status-row dd {
+  margin: 0;
+  color: var(--green-bright);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.status-row dd.status-alert {
+  color: var(--warn-amber);
+  text-shadow: 0 0 6px rgba(255, 190, 46, 0.55);
+}
+
+/* Inner Footer Strip inside Main Frame */
+.window-footer-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px;
+  margin: 0 14px 10px;
+  border: 1px solid var(--green-border-soft);
+  font-size: 0.78rem;
+  color: var(--green-mid);
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.stage-indicator {
+  color: var(--green-primary);
+  text-shadow: var(--glow-text);
+}
+
+/* ==========================================================================
+   BOTTOM COMMAND INPUT BAR
+   ========================================================================== */
+
+.command-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  min-height: 36px;
+  background: rgba(1, 11, 2, 0.96);
+  border: 1px solid var(--green-border-soft);
+  box-shadow: 0 0 8px rgba(34, 217, 59, 0.14);
+  flex-shrink: 0;
+  cursor: text;
+}
+
+.command-bar:focus-within {
+  border-color: var(--green-bright);
+  box-shadow: 0 0 10px rgba(45, 255, 73, 0.35);
+}
+
+.prompt-symbol {
+  color: var(--green-bright);
+  font-weight: 700;
+  font-size: 1rem;
+  text-shadow: var(--glow-strong);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.input-wrapper {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.input-mirror {
+  visibility: hidden;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  max-width: calc(100% - 14px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.blinking-cursor {
+  display: inline-block;
+  width: 9px;
+  height: 1.15em;
+  background: var(--green-bright);
+  box-shadow: var(--glow-strong);
+  margin-left: 2px;
+  animation: blinkCursor 1s steps(1, end) infinite;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.command-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: none;
+  color: var(--green-bright);
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-shadow: var(--glow-text);
+  caret-color: transparent;
+  padding: 0;
+  margin: 0;
+  outline: none;
+}
+
+.command-input::placeholder {
+  color: rgba(34, 217, 59, 0.42);
+  text-shadow: none;
+}
+
+.command-input:placeholder-shown {
+  text-indent: 15px;
+}
+
+.command-input:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.run-btn {
+  background: rgba(15, 110, 29, 0.25);
+  border: 1px solid var(--green-border);
+  color: var(--green-bright);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  cursor: pointer;
+  text-shadow: var(--glow-text);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.run-btn:hover,
+.run-btn:focus-visible {
+  background: rgba(45, 255, 73, 0.2);
+  box-shadow: 0 0 8px rgba(45, 255, 73, 0.45);
+  outline: none;
+}
+
+.run-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@keyframes blinkCursor {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   FREEZE & CINEMATIC GLITCH TRANSITION STATES
+   ========================================================================== */
+
+body.is-frozen .blinking-cursor {
+  animation: none;
+  opacity: 1;
+}
+
+body.is-glitching .app-shell {
+  animation: screenGlitch 0.14s steps(2, end) infinite;
+}
+
+body.is-glitching .glitch-layer {
+  opacity: 1;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(45, 255, 73, 0.14) 0px,
+      rgba(45, 255, 73, 0.14) 3px,
+      transparent 3px,
+      transparent 11px
+    );
+  animation: glitchFlash 0.18s steps(2, end) infinite;
+}
+
+@keyframes screenGlitch {
+  0% {
+    transform: translate(0, 0) skewX(0deg);
+    filter: hue-rotate(0deg) contrast(1.2);
+  }
+  25% {
+    transform: translate(-5px, 2px) skewX(-2deg);
+    filter: hue-rotate(40deg) contrast(1.8) brightness(1.25);
+  }
+  50% {
+    transform: translate(6px, -2px) skewX(3deg);
+    filter: hue-rotate(-30deg) contrast(2.1) brightness(1.4);
+  }
+  75% {
+    transform: translate(-3px, -1px) skewX(-1deg);
+    filter: invert(0.12) contrast(1.6);
+  }
+  100% {
+    transform: translate(3px, 1px) skewX(1deg);
+    filter: hue-rotate(0deg) contrast(1.3);
+  }
+}
+
+@keyframes glitchFlash {
+  0% {
+    opacity: 0.25;
+    transform: translateY(-4px);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 0.15;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   DRAMATIC PRANK REVEAL OVERLAY
+   ========================================================================== */
+
+.reveal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(1, 10, 2, 0.92);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.reveal-overlay[hidden] {
+  display: none;
+}
+
+.reveal-overlay.visible {
+  opacity: 1;
+}
+
+.reveal-card {
+  width: min(100%, 640px);
+  border: 2px solid var(--green-bright);
+  background: #021104;
+  box-shadow:
+    0 0 28px rgba(45, 255, 73, 0.32),
+    inset 0 0 24px rgba(45, 255, 73, 0.12);
+  padding: 28px 26px 26px;
+  text-align: center;
+  transform: scale(0.94);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-overlay.visible .reveal-card {
+  transform: scale(1);
+}
+
+.reveal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--green-border-soft);
+  padding-bottom: 10px;
+  margin-bottom: 22px;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: var(--green-mid);
+}
+
+.reveal-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green-bright);
+  box-shadow: 0 0 10px var(--green-bright);
+}
+
+.reveal-headline {
+  margin: 0 0 14px;
+  font-size: clamp(1.9rem, 5.5vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--green-bright);
+  text-shadow: 0 0 16px rgba(45, 255, 73, 0.85);
+}
+
+.reveal-subtext {
+  margin: 0 auto 20px;
+  max-width: 46ch;
+  font-size: clamp(0.98rem, 2.2vw, 1.15rem);
+  color: #b7ffbf;
+  line-height: 1.6;
+  text-shadow: var(--glow-text);
+}
+
+.reveal-banner {
+  display: inline-block;
+  padding: 10px 20px;
+  margin-bottom: 22px;
+  border: 1px dashed var(--green-bright);
+  background: rgba(45, 255, 73, 0.12);
+  color: var(--green-bright);
+  font-size: clamp(1.1rem, 3vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-shadow: var(--glow-strong);
+}
+
+.reveal-joke-box {
+  margin: 0 auto 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--green-border);
+  background: rgba(0, 22, 5, 0.85);
+  text-align: left;
+}
+
+.reveal-joke-box[hidden] {
+  display: none;
+}
+
+.reveal-joke-text {
+  margin: 0;
+  color: var(--warn-amber);
+  font-size: 0.93rem;
+  line-height: 1.55;
+  text-shadow: 0 0 6px rgba(255, 190, 46, 0.35);
+}
+
+.reveal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.reveal-btn {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  padding: 10px 18px;
+  cursor: pointer;
+  border: 1px solid var(--green-bright);
+  transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.reveal-btn-primary {
+  background: rgba(45, 255, 73, 0.18);
+  color: var(--green-bright);
+  text-shadow: var(--glow-text);
+}
+
+.reveal-btn-primary:hover,
+.reveal-btn-primary:focus-visible {
+  background: rgba(45, 255, 73, 0.32);
+  box-shadow: 0 0 14px rgba(45, 255, 73, 0.55);
+  outline: none;
+}
+
+.reveal-btn-secondary {
+  background: transparent;
+  color: var(--green-primary);
+  border-color: var(--green-border);
+}
+
+.reveal-btn-secondary:hover,
+.reveal-btn-secondary:focus-visible {
+  background: rgba(34, 217, 59, 0.14);
+  color: var(--green-bright);
+  outline: none;
+}
+
+/* ==========================================================================
+   RESPONSIVE MOBILE / TABLET SINGLE-COLUMN LAYOUT
+   ========================================================================== */
+
+@media (max-width: 860px) {
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 6px;
+    padding-bottom: 58px;
+  }
+
+  .main-window {
+    overflow: visible;
+  }
+
+  .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px;
+    overflow: visible;
+  }
+
+  .terminal-pane {
+    overflow: visible;
+  }
+
+  .terminal-scroll {
+    max-height: 52vh;
+    min-height: 290px;
+    padding-right: 4px;
+  }
+
+  .protocol-box {
+    width: 100%;
+  }
+
+  .protocol-inner {
+    padding: 8px 10px;
+  }
+
+  .protocol-title,
+  .protocol-version {
+    font-size: 0.84rem;
+  }
+
+  .sidebar-pane {
+    overflow: visible;
+    gap: 10px;
+  }
+
+  .memory-panel,
+  .firewall-panel,
+  .status-panel {
+    flex: none;
+  }
+
+  .memory-body {
+    max-height: 185px;
+  }
+
+  .memory-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    font-size: 0.78rem;
+  }
+
+  .firewall-grid {
+    min-height: 145px;
+  }
+
+  .window-footer-strip {
+    margin: 0 10px 10px;
+    font-size: 0.72rem;
+  }
+
+  .command-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 800;
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+    min-height: 48px;
+    background: #010c02;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-top: 1px solid var(--green-border);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.92), 0 0 10px rgba(34, 217, 59, 0.25);
+  }
+
+  .command-input,
+  .input-mirror {
+    font-size: 16px; /* Prevents iOS auto-zoom on input focus */
+  }
+
+  .reveal-card {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .memory-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    font-size: 0.74rem;
+  }
+
+  .progress-bar-track {
+    width: 145px;
+  }
+
+  .sim-tag {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   ACCESSIBILITY: REDUCED MOTION
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .crt-overlay {
+    opacity: 0.2;
+  }
+
+  .blinking-cursor {
+    animation: none;
+    opacity: 1;
+  }
+
+  .log-line,
+  .fw-cell.pulse,
+  body.is-glitching .app-shell,
+  body.is-glitching .glitch-layer {
+    animation: none !important;
+  }
+
+  .progress-bar-fill,
+  .fw-cell,
+  .reveal-overlay,
+  .reveal-card {
+    transition: none !important;
+  }
+}

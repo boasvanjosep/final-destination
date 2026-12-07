@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interactive retro cyber terminal simulation.">
+  <meta name="theme-color" content="#020c03">
+  <title>メインターミナル // SECURE SHELL ACCESS PROTOCOL</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="crt-overlay" aria-hidden="true"></div>
+  <div class="glitch-layer" id="glitchLayer" aria-hidden="true"></div>
+
+  <div class="app-shell" id="appShell">
+    <div class="main-window" role="application" aria-label="Cyber Terminal Simulation">
+      <!-- Outer Window Header -->
+      <header class="window-header">
+        <h1 class="window-title">メインターミナル</h1>
+        <button
+          type="button"
+          class="window-close"
+          id="mainCloseBtn"
+          aria-label="Terminate session"
+          title="Session locked"
+        >&times;</button>
+      </header>
+
+      <!-- Workspace Grid: Left Terminal (~60%) + Right Sidebar (~40%) -->
+      <div class="workspace-grid">
+        <!-- Main Terminal Panel -->
+        <section class="terminal-pane" id="terminalPane" aria-label="Terminal output">
+          <div class="terminal-scroll" id="terminalScroll">
+            <!-- Static intro block matching reference screenshot -->
+            <div class="terminal-intro" id="terminalIntro">
+              <p class="intro-line">システムに接続しました。</p>
+              <p class="intro-line">以下のコマンドを順番に入力してください：</p>
+              <ul class="command-guide" aria-label="Available commands">
+                <li><span class="cmd-key">access</span> - システムアクセス</li>
+                <li><span class="cmd-key">scan</span> - ポートスキャン</li>
+                <li><span class="cmd-key">breach</span> - ファイアウォール解析</li>
+                <li><span class="cmd-key">decrypt</span> - 暗号解読</li>
+                <li><span class="cmd-key">download</span> - データ抽出</li>
+              </ul>
+
+              <div class="protocol-box" aria-label="Secure Shell Access Protocol Banner">
+                <div class="protocol-inner">
+                  <div class="protocol-text">
+                    <div class="protocol-title" id="protocolTitle">SECURE SHELL ACCESS PROTOCOL</div>
+                    <div class="protocol-version" id="protocolVersion">Version 2.1.5 (Build 20241012)</div>
+                  </div>
+                  <div class="protocol-decor" aria-hidden="true"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic Terminal Output Log -->
+            <div
+              class="terminal-log"
+              id="terminalLog"
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions text"
+            ></div>
+
+            <!-- Live Progress Row inside terminal flow -->
+            <div class="terminal-progress-row" id="terminalProgressRow" aria-label="Operation progress">
+              <span class="progress-prefix">[&gt;] Progress:</span>
+              <div
+                class="progress-bar-track"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                id="progressBarTrack"
+              >
+                <div class="progress-bar-fill" id="progressBarFill" style="width: 0%;"></div>
+              </div>
+              <span class="progress-percent" id="progressPercent">0%</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Dashboard Sidebar (3 Stacked Panels) -->
+        <aside class="sidebar-pane" aria-label="System telemetry panels">
+          <!-- Panel 1: Memory Dump -->
+          <section class="sub-panel memory-panel" aria-labelledby="memoryPanelTitle">
+            <div class="panel-header">
+              <h2 class="panel-title" id="memoryPanelTitle">メモリダンプ</h2>
+              <span class="panel-close" aria-hidden="true">&times;</span>
+            </div>
+            <div class="panel-body memory-body">
+              <div class="memory-grid" id="memoryGrid" aria-hidden="true"></div>
+              <span class="sr-only">Simulated hexadecimal memory stream active.</span>
+            </div>
+          </section>
+
+          <!-- Panel 2: Firewall Status -->
+          <section class="sub-panel firewall-panel" aria-labelledby="firewallPanelTitle">
+            <div class="panel-header">
+              <h2 class="panel-title" id="firewallPanelTitle">ファイアウォール状態</h2>
+              <span class="panel-close" aria-hidden="true">&times;</span>
+            </div>
+            <div class="panel-body firewall-body">
+              <div
+                class="firewall-grid"
+                id="firewallGrid"
+                role="img"
+                aria-label="Firewall grid status: 15 of 15 nodes active"
+              ></div>
+            </div>
+          </section>
+
+          <!-- Panel 3: System Status -->
+          <section class="sub-panel status-panel" aria-labelledby="statusPanelTitle">
+            <div class="panel-header">
+              <h2 class="panel-title" id="statusPanelTitle">システムステータス</h2>
+              <span class="panel-close" aria-hidden="true">&times;</span>
+            </div>
+            <div class="panel-body status-body">
+              <dl class="status-list">
+                <div class="status-row">
+                  <dt>CPU使用率</dt>
+                  <dd id="statCpu">24%</dd>
+                </div>
+                <div class="status-row">
+                  <dt>メモリ使用率</dt>
+                  <dd id="statMemory">38%</dd>
+                </div>
+                <div class="status-row">
+                  <dt>ネットワーク</dt>
+                  <dd id="statNetwork">待機中</dd>
+                </div>
+                <div class="status-row">
+                  <dt>セキュリティレベル</dt>
+                  <dd id="statSecurity">レベル5</dd>
+                </div>
+                <div class="status-row">
+                  <dt>暗号化状態</dt>
+                  <dd id="statEncryption">有効</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <!-- Inner Bottom Divider Strip (matches reference frame detail) -->
+      <div class="window-footer-strip" aria-hidden="true">
+        <span class="stage-indicator" id="stageIndicator">STAGE 0/5 // NEXT: access</span>
+        <span class="sim-tag">SIM-ENV // LOCAL</span>
+      </div>
+    </div>
+
+    <!-- Bottom Command Input Bar -->
+    <form class="command-bar" id="commandForm" autocomplete="off">
+      <label for="commandInput" class="prompt-symbol" aria-label="Command input">&gt;</label>
+      <div class="input-wrapper">
+        <span class="input-mirror" id="inputMirror" aria-hidden="true"></span><span class="blinking-cursor" id="blinkingCursor" aria-hidden="true"></span>
+        <input
+          type="text"
+          id="commandInput"
+          class="command-input"
+          name="command"
+          spellcheck="false"
+          autocapitalize="none"
+          autocorrect="off"
+          autocomplete="off"
+          aria-label="Enter terminal command"
+          placeholder="type 'access' + Enter"
+          autofocus
+        >
+      </div>
+      <button type="submit" class="run-btn" id="runBtn" aria-label="Execute command">ENTER</button>
+    </form>
+  </div>
+
+  <!-- Dramatic Prank Reveal Modal Overlay -->
+  <div
+    class="reveal-overlay"
+    id="revealOverlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="revealHeadline"
+    aria-hidden="true"
+    hidden
+  >
+    <div class="reveal-card">
+      <div class="reveal-header">
+        <span class="reveal-tag">[ SYSTEM OVERRIDE COMPLETE // 100% ]</span>
+        <span class="reveal-status-dot" aria-hidden="true"></span>
+      </div>
+
+      <h2 class="reveal-headline" id="revealHeadline">ACCESS GRANTED.</h2>
+      <p class="reveal-subtext" id="revealSubtext">Congratulations! You've successfully hacked absolutely nothing.</p>
+      <div class="reveal-banner" id="revealBanner">YOU HAVE BEEN PRANKED!</div>
+
+      <div class="reveal-joke-box" id="revealJokeBox" aria-live="polite" hidden>
+        <p class="reveal-joke-text" id="revealJokeText"></p>
+      </div>
+
+      <div class="reveal-actions">
+        <button type="button" class="reveal-btn reveal-btn-primary" id="jokeBtn">
+          [ OPEN CLASSIFIED LOOT ]
+        </button>
+        <button type="button" class="reveal-btn reveal-btn-secondary" id="rebootBtn">
+          [ REBOOT TERMINAL ]
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
