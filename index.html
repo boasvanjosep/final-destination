@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Interactive retro cyber terminal simulation.">
+  <meta name="description" content="System Override Simulation">
   <meta name="theme-color" content="#020c03">
-  <title>メインターミナル // SECURE SHELL ACCESS PROTOCOL</title>
+  <title>メインターミナル // SYSTEM OVERRIDE</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,15 +13,18 @@
   <div class="glitch-layer" id="glitchLayer" aria-hidden="true"></div>
 
   <div class="app-shell" id="appShell">
-    <div class="main-window" role="application" aria-label="Cyber Terminal Simulation">
+    <div class="main-window" role="application" aria-label="Cyber Terminal Hijack Simulation">
       <!-- Outer Window Header -->
       <header class="window-header">
-        <h1 class="window-title">メインターミナル</h1>
+        <div class="window-header-left">
+          <h1 class="window-title">メインターミナル</h1>
+          <span class="hijack-badge" id="hijackBadge">[!] REMOTE OVERRIDE ACTIVE</span>
+        </div>
         <button
           type="button"
           class="window-close"
           id="mainCloseBtn"
-          aria-label="Terminate session"
+          aria-label="Session locked"
           title="Session locked"
         >&times;</button>
       </header>
@@ -34,13 +37,13 @@
             <!-- Static intro block matching reference screenshot -->
             <div class="terminal-intro" id="terminalIntro">
               <p class="intro-line">システムに接続しました。</p>
-              <p class="intro-line">以下のコマンドを順番に入力してください：</p>
-              <ul class="command-guide" aria-label="Available commands">
-                <li><span class="cmd-key">access</span> - システムアクセス</li>
-                <li><span class="cmd-key">scan</span> - ポートスキャン</li>
-                <li><span class="cmd-key">breach</span> - ファイアウォール解析</li>
-                <li><span class="cmd-key">decrypt</span> - 暗号解読</li>
-                <li><span class="cmd-key">download</span> - データ抽出</li>
+              <p class="intro-line">リモート制御シーケンスを自動実行中：</p>
+              <ul class="command-guide" aria-label="Automated hijack stages">
+                <li data-stage-item="access"><span class="cmd-key">access</span> - システムアクセス</li>
+                <li data-stage-item="scan"><span class="cmd-key">scan</span> - ポートスキャン</li>
+                <li data-stage-item="breach"><span class="cmd-key">breach</span> - ファイアウォール解析</li>
+                <li data-stage-item="decrypt"><span class="cmd-key">decrypt</span> - 暗号解読</li>
+                <li data-stage-item="download"><span class="cmd-key">download</span> - データ抽出</li>
               </ul>
 
               <div class="protocol-box" aria-label="Secure Shell Access Protocol Banner">
@@ -121,15 +124,15 @@
               <dl class="status-list">
                 <div class="status-row">
                   <dt>CPU使用率</dt>
-                  <dd id="statCpu">24%</dd>
+                  <dd id="statCpu">34%</dd>
                 </div>
                 <div class="status-row">
                   <dt>メモリ使用率</dt>
-                  <dd id="statMemory">38%</dd>
+                  <dd id="statMemory">46%</dd>
                 </div>
                 <div class="status-row">
                   <dt>ネットワーク</dt>
-                  <dd id="statNetwork">待機中</dd>
+                  <dd id="statNetwork">接続中...</dd>
                 </div>
                 <div class="status-row">
                   <dt>セキュリティレベル</dt>
@@ -145,37 +148,24 @@
         </aside>
       </div>
 
-      <!-- Inner Bottom Divider Strip (matches reference frame detail) -->
+      <!-- Inner Bottom Divider Strip -->
       <div class="window-footer-strip" aria-hidden="true">
-        <span class="stage-indicator" id="stageIndicator">STAGE 0/5 // NEXT: access</span>
-        <span class="sim-tag">SIM-ENV // LOCAL</span>
+        <span class="stage-indicator" id="stageIndicator">REMOTE HIJACK // EXECUTING 0/5</span>
+        <span class="sim-tag" id="lockTag">INPUT LOCKED</span>
       </div>
     </div>
 
-    <!-- Bottom Command Input Bar -->
-    <form class="command-bar" id="commandForm" autocomplete="off">
-      <label for="commandInput" class="prompt-symbol" aria-label="Command input">&gt;</label>
-      <div class="input-wrapper">
-        <span class="input-mirror" id="inputMirror" aria-hidden="true"></span><span class="blinking-cursor" id="blinkingCursor" aria-hidden="true"></span>
-        <input
-          type="text"
-          id="commandInput"
-          class="command-input"
-          name="command"
-          spellcheck="false"
-          autocapitalize="none"
-          autocorrect="off"
-          autocomplete="off"
-          aria-label="Enter terminal command"
-          placeholder="type 'access' + Enter"
-          autofocus
-        >
+    <!-- Bottom Auto-Typing Command Bar -->
+    <div class="command-bar is-hijacked" id="commandBar" aria-live="polite">
+      <span class="prompt-symbol" aria-hidden="true">&gt;</span>
+      <div class="auto-input-display">
+        <span class="auto-typed-text" id="autoTypedText"></span><span class="blinking-cursor" id="blinkingCursor" aria-hidden="true"></span>
       </div>
-      <button type="submit" class="run-btn" id="runBtn" aria-label="Execute command">ENTER</button>
-    </form>
+      <span class="auto-badge" id="autoBadge">AUTO-EXEC</span>
+    </div>
   </div>
 
-  <!-- Dramatic Prank Reveal Modal Overlay -->
+  <!-- Dramatic Prank Reveal & Auto-Redirect Overlay -->
   <div
     class="reveal-overlay"
     id="revealOverlay"
@@ -187,24 +177,29 @@
   >
     <div class="reveal-card">
       <div class="reveal-header">
-        <span class="reveal-tag">[ SYSTEM OVERRIDE COMPLETE // 100% ]</span>
+        <span class="reveal-tag" id="revealTag">[ SYSTEM OVERRIDE COMPLETE // 100% ]</span>
         <span class="reveal-status-dot" aria-hidden="true"></span>
       </div>
 
       <h2 class="reveal-headline" id="revealHeadline">ACCESS GRANTED.</h2>
-      <p class="reveal-subtext" id="revealSubtext">Congratulations! You've successfully hacked absolutely nothing.</p>
-      <div class="reveal-banner" id="revealBanner">YOU HAVE BEEN PRANKED!</div>
+      <p class="reveal-subtext" id="revealSubtext">Tenang, laptop kamu aman! Kamu cuma kena prank.</p>
+      <div class="reveal-banner" id="revealBanner">MEMBUKA REKAP NILAI...</div>
 
-      <div class="reveal-joke-box" id="revealJokeBox" aria-live="polite" hidden>
-        <p class="reveal-joke-text" id="revealJokeText"></p>
-      </div>
+      <p class="redirect-status" id="redirectStatus" aria-live="polite">
+        Mengalihkan otomatis ke Google Sheets...
+      </p>
 
       <div class="reveal-actions">
-        <button type="button" class="reveal-btn reveal-btn-primary" id="jokeBtn">
-          [ OPEN CLASSIFIED LOOT ]
-        </button>
-        <button type="button" class="reveal-btn reveal-btn-secondary" id="rebootBtn">
-          [ REBOOT TERMINAL ]
+        <a
+          href="https://docs.google.com/spreadsheets/d/1RJLYquqjeNbeoOb969tRUDY5SSIZZ3kOA5TC7HnuHgE/edit?usp=drivesdk"
+          class="reveal-btn reveal-btn-primary"
+          id="openDestinationBtn"
+          rel="noopener noreferrer"
+        >
+          [ BUKA REKAP NILAI ]
+        </a>
+        <button type="button" class="reveal-btn reveal-btn-secondary" id="replayBtn">
+          [ REPLAY PRANK ]
         </button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   CYBER TERMINAL PRANK INTERFACE - APPLICATION LOGIC
-   Pure Vanilla JavaScript (Visual Simulation Only - Zero Real Network Calls)
+   CYBER TERMINAL AUTO-HIJACK PRANK - APPLICATION LOGIC
+   Pure Vanilla JavaScript (Visual Simulation + Auto-Redirect to Destination)
    ========================================================================== */
 
 (function () {
@@ -8,8 +8,11 @@
 
   const CONFIG = window.PRANK_CONFIG;
   const STAGES = CONFIG.stages;
-  const VALID_COMMANDS = STAGES.map((s) => s.command);
-  const EXTRA_COMMANDS = ['help', 'status', 'clear'];
+  const TIMING = CONFIG.timing;
+
+  // Allow ?noredirect=1 for preview/testing without immediately navigating away
+  const urlParams = new URLSearchParams(window.location.search);
+  const suppressAutoRedirect = urlParams.get('noredirect') === '1';
 
   // DOM References
   const terminalScroll = document.getElementById('terminalScroll');
@@ -18,6 +21,8 @@
   const progressBarFill = document.getElementById('progressBarFill');
   const progressPercent = document.getElementById('progressPercent');
   const stageIndicator = document.getElementById('stageIndicator');
+  const hijackBadge = document.getElementById('hijackBadge');
+  const lockTag = document.getElementById('lockTag');
 
   const protocolTitle = document.getElementById('protocolTitle');
   const protocolVersion = document.getElementById('protocolVersion');
@@ -30,53 +35,48 @@
   const statSecurity = document.getElementById('statSecurity');
   const statEncryption = document.getElementById('statEncryption');
 
-  const commandForm = document.getElementById('commandForm');
-  const commandInput = document.getElementById('commandInput');
-  const inputMirror = document.getElementById('inputMirror');
-  const runBtn = document.getElementById('runBtn');
+  const autoTypedText = document.getElementById('autoTypedText');
+  const autoBadge = document.getElementById('autoBadge');
   const mainCloseBtn = document.getElementById('mainCloseBtn');
 
   const revealOverlay = document.getElementById('revealOverlay');
+  const revealTag = document.getElementById('revealTag');
   const revealHeadline = document.getElementById('revealHeadline');
   const revealSubtext = document.getElementById('revealSubtext');
   const revealBanner = document.getElementById('revealBanner');
-  const revealJokeBox = document.getElementById('revealJokeBox');
-  const revealJokeText = document.getElementById('revealJokeText');
-  const jokeBtn = document.getElementById('jokeBtn');
-  const rebootBtn = document.getElementById('rebootBtn');
+  const redirectStatus = document.getElementById('redirectStatus');
+  const openDestinationBtn = document.getElementById('openDestinationBtn');
+  const replayBtn = document.getElementById('replayBtn');
 
   // Application State
   const state = {
-    currentStageIndex: 0,
     progress: 0,
-    isBusy: true,
     isFrozen: false,
     isRevealed: false,
-    history: [],
-    historyCursor: -1,
-    jokeIndex: 0,
     telemetryRange: {
-      cpu: [22, 34],
-      memory: [35, 45],
-      network: '待機中',
+      cpu: [32, 44],
+      memory: [42, 52],
+      network: '接続中...',
       security: 'レベル5',
       encryption: '有効'
     },
     memoryCells: [],
+    lastFlashedCells: [],
     firewallCells: [],
     memoryTimer: null,
     telemetryTimer: null,
     firewallPulseTimer: null,
+    redirectTimer: null,
+    countdownTimer: null,
     sessionRunId: 0
   };
 
-  // Reduced-motion helper
   function prefersReducedMotion() {
     return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function delay(ms, runId) {
-    const actualMs = prefersReducedMotion() ? Math.min(ms, 45) : ms;
+    const actualMs = prefersReducedMotion() ? Math.min(ms, 60) : ms;
     return new Promise((resolve) => {
       window.setTimeout(() => {
         resolve(runId === undefined || runId === state.sessionRunId);
@@ -100,19 +100,18 @@
     protocolTitle.textContent = CONFIG.protocolTitle;
     protocolVersion.textContent = CONFIG.protocolVersion;
 
-    const tagEl = document.querySelector('.reveal-tag');
-    if (tagEl) tagEl.textContent = CONFIG.reveal.tag;
+    revealTag.textContent = CONFIG.reveal.tag;
     revealHeadline.textContent = CONFIG.reveal.headline;
     revealSubtext.textContent = CONFIG.reveal.subtext;
     revealBanner.textContent = CONFIG.reveal.banner;
-    jokeBtn.textContent = CONFIG.reveal.primaryButtonLabel;
-    rebootBtn.textContent = CONFIG.reveal.rebootButtonLabel;
+    openDestinationBtn.textContent = CONFIG.reveal.fallbackButtonLabel;
+    openDestinationBtn.href = CONFIG.destinationUrl;
+    replayBtn.textContent = CONFIG.reveal.replayButtonLabel;
   }
 
   function buildMemoryGrid() {
     memoryGrid.innerHTML = '';
     state.memoryCells = [];
-    // 11 cols x 10 rows = 110 bytes so every row fits cleanly without bottom clipping
     const totalBytes = 110;
     const frag = document.createDocumentFragment();
     for (let i = 0; i < totalBytes; i += 1) {
@@ -128,7 +127,6 @@
   function buildFirewallGrid() {
     firewallGrid.innerHTML = '';
     state.firewallCells = [];
-    // 5 columns x 3 rows = 15 security blocks matching reference screenshot
     const totalNodes = 15;
     const frag = document.createDocumentFragment();
     for (let i = 0; i < totalNodes; i += 1) {
@@ -152,6 +150,20 @@
     );
   }
 
+  function highlightGuideStage(command, status) {
+    const item = document.querySelector(`[data-stage-item="${command}"]`);
+    if (!item) return;
+    item.classList.remove('stage-active', 'stage-done');
+    if (status === 'active') item.classList.add('stage-active');
+    if (status === 'done') item.classList.add('stage-done');
+  }
+
+  function resetGuideStages() {
+    document.querySelectorAll('[data-stage-item]').forEach((el) => {
+      el.classList.remove('stage-active', 'stage-done');
+    });
+  }
+
   /* ------------------------------------------------------------------------
      LIVE DASHBOARD ANIMATION LOOPS
      ------------------------------------------------------------------------ */
@@ -159,17 +171,20 @@
   function startBackgroundLoops() {
     stopBackgroundLoops();
 
-    const memInterval = prefersReducedMotion() ? 1400 : 180;
+    const memInterval = prefersReducedMotion() ? 1000 : 140;
     state.memoryTimer = window.setInterval(() => {
       if (state.isFrozen) return;
-      const burstCount = state.isBusy ? 18 : 6;
-      for (let i = 0; i < burstCount; i += 1) {
+      for (const prev of state.lastFlashedCells) {
+        prev.classList.remove('flash');
+      }
+      state.lastFlashedCells = [];
+      for (let i = 0; i < 10; i += 1) {
         const idx = randInt(0, state.memoryCells.length - 1);
         const cell = state.memoryCells[idx];
         cell.textContent = randomHexByte();
         if (!prefersReducedMotion()) {
           cell.classList.add('flash');
-          window.setTimeout(() => cell.classList.remove('flash'), 160);
+          state.lastFlashedCells.push(cell);
         }
       }
     }, memInterval);
@@ -180,15 +195,15 @@
       const [memMin, memMax] = state.telemetryRange.memory;
       statCpu.textContent = `${randInt(cpuMin, cpuMax)}%`;
       statMemory.textContent = `${randInt(memMin, memMax)}%`;
-    }, prefersReducedMotion() ? 1800 : 650);
+    }, prefersReducedMotion() ? 1000 : 320);
 
     state.firewallPulseTimer = window.setInterval(() => {
       if (state.isFrozen || prefersReducedMotion()) return;
       const idx = randInt(0, state.firewallCells.length - 1);
       const cell = state.firewallCells[idx];
       cell.classList.add('pulse');
-      window.setTimeout(() => cell.classList.remove('pulse'), 450);
-    }, 520);
+      window.setTimeout(() => cell.classList.remove('pulse'), 280);
+    }, 340);
   }
 
   function stopBackgroundLoops() {
@@ -198,6 +213,13 @@
     state.memoryTimer = null;
     state.telemetryTimer = null;
     state.firewallPulseTimer = null;
+  }
+
+  function clearRedirectTimers() {
+    if (state.redirectTimer) window.clearTimeout(state.redirectTimer);
+    if (state.countdownTimer) window.clearInterval(state.countdownTimer);
+    state.redirectTimer = null;
+    state.countdownTimer = null;
   }
 
   function applyTelemetry(telemetry) {
@@ -216,38 +238,32 @@
     if (!target) return;
     const cells = state.firewallCells;
 
-    if (target.mode === 'scan-start') {
-      for (let i = 0; i < Math.min(target.count, cells.length); i += 1) {
-        if (!(await delay(140, runId))) return;
-        cells[i].classList.remove('breached');
-        cells[i].classList.add('scanning');
-        cells[i].dataset.state = 'scanning';
-      }
-      updateFirewallAria();
-    } else if (target.mode === 'scan-sweep') {
-      for (let i = 0; i < Math.min(target.count, cells.length); i += 1) {
-        if (!(await delay(110, runId))) return;
-        cells[i].classList.remove('breached');
+    if (target.mode === 'scan-start' || target.mode === 'scan-sweep') {
+      const limit = Math.min(target.count, cells.length);
+      for (let i = 0; i < limit; i += 1) {
+        if (cells[i].dataset.state === 'scanning' || cells[i].dataset.state === 'breached') continue;
         cells[i].classList.add('scanning');
         cells[i].dataset.state = 'scanning';
       }
       updateFirewallAria();
     } else if (target.mode === 'breach-all') {
-      for (let i = 0; i < cells.length; i += 1) {
-        if (cells[i].dataset.state === 'breached') continue;
-        cells[i].classList.add('scanning');
-        cells[i].dataset.state = 'scanning';
-        if (!(await delay(75, runId))) return;
-        cells[i].classList.remove('scanning');
-        cells[i].classList.add('breached');
-        cells[i].dataset.state = 'breached';
+      // Sweep 3 rows of 5 nodes rapidly (~135ms total)
+      for (let row = 0; row < 3; row += 1) {
+        if (row > 0 && !(await delay(50, runId))) return;
+        for (let col = 0; col < 5; col += 1) {
+          const cell = cells[row * 5 + col];
+          if (!cell || cell.dataset.state === 'breached') continue;
+          cell.classList.remove('scanning');
+          cell.classList.add('breached');
+          cell.dataset.state = 'breached';
+        }
       }
       updateFirewallAria();
     }
   }
 
   /* ------------------------------------------------------------------------
-     TERMINAL OUTPUT & PROGRESS RENDERING
+     TERMINAL LOGS, AUTO-TYPING & PROGRESS
      ------------------------------------------------------------------------ */
 
   function appendLog(text, type = 'normal') {
@@ -267,233 +283,166 @@
     terminalScroll.scrollTop = terminalScroll.scrollHeight;
   }
 
-  function updateStageIndicator() {
-    if (state.currentStageIndex >= STAGES.length) {
-      stageIndicator.textContent = 'STAGE 5/5 // OVERRIDE COMPLETE';
-      commandInput.placeholder = 'sequence complete...';
-      return;
+  async function autoTypeCommand(command, runId) {
+    autoTypedText.textContent = '';
+    for (let i = 0; i < command.length; i += 1) {
+      if (!(await delay(TIMING.charTypeMs, runId))) return false;
+      autoTypedText.textContent += command[i];
     }
-    const nextCmd = STAGES[state.currentStageIndex].command;
-    stageIndicator.textContent = `STAGE ${state.currentStageIndex}/${STAGES.length} // NEXT: ${nextCmd}`;
-    commandInput.placeholder = `type '${nextCmd}' + Enter`;
-  }
-
-  function setInputEnabled(enabled) {
-    state.isBusy = !enabled;
-    commandInput.disabled = !enabled;
-    runBtn.disabled = !enabled;
-    if (enabled && !state.isRevealed) {
-      commandInput.focus();
-    }
-  }
-
-  function syncInputMirror() {
-    inputMirror.textContent = commandInput.value;
+    if (!(await delay(TIMING.postEnterMs, runId))) return false;
+    appendLog(`> ${command}`, 'cmd');
+    autoTypedText.textContent = '';
+    return true;
   }
 
   /* ------------------------------------------------------------------------
-     BOOT SEQUENCE & STAGE EXECUTION
+     MAIN AUTO-HIJACK SEQUENCE (~3.4s BEFORE REVEAL + ~1.45s BEFORE REDIRECT)
      ------------------------------------------------------------------------ */
 
-  async function runBootSequence() {
+  async function runAutoHijackSequence() {
     const runId = state.sessionRunId;
-    setInputEnabled(false);
     setProgress(0);
-    updateStageIndicator();
+    stageIndicator.textContent = 'REMOTE HIJACK // INITIALIZING';
+    hijackBadge.textContent = '[!] REMOTE OVERRIDE ACTIVE';
+    lockTag.textContent = 'INPUT LOCKED';
+    autoBadge.textContent = 'AUTO-EXEC';
 
+    if (!(await delay(TIMING.initialPauseMs, runId))) return;
+
+    // Brief takeover warning lines
     for (const item of CONFIG.bootSequence) {
-      const ok = await delay(item.delay, runId);
-      if (!ok) return;
+      if (!(await delay(item.delay, runId))) return;
       appendLog(item.text, item.type);
     }
 
-    setInputEnabled(true);
-  }
+    // Run all 5 commands automatically
+    for (let stageIdx = 0; stageIdx < STAGES.length; stageIdx += 1) {
+      const stage = STAGES[stageIdx];
+      stageIndicator.textContent = `REMOTE HIJACK // STAGE ${stageIdx + 1}/${STAGES.length}: ${stage.command}`;
+      highlightGuideStage(stage.command, 'active');
 
-  async function executeStage(stageIndex) {
-    const runId = state.sessionRunId;
-    const stage = STAGES[stageIndex];
-    setInputEnabled(false);
+      const typedOk = await autoTypeCommand(stage.command, runId);
+      if (!typedOk) return;
 
-    applyTelemetry(stage.telemetry);
+      applyTelemetry(stage.telemetry);
+      const fwPromise = animateFirewallStage(stage.firewallTarget, runId);
 
-    // Kick off firewall animation concurrently with terminal logs
-    const fwPromise = animateFirewallStage(stage.firewallTarget, runId);
+      const startProgress = state.progress;
+      const endProgress = stage.targetProgress;
+      const totalLogs = stage.logs.length;
 
-    const startProgress = state.progress;
-    const endProgress = stage.targetProgress;
-    const totalLogs = stage.logs.length;
+      for (let i = 0; i < totalLogs; i += 1) {
+        const entry = stage.logs[i];
+        if (!(await delay(entry.delay, runId))) return;
+        appendLog(entry.text, entry.type);
 
-    for (let i = 0; i < totalLogs; i += 1) {
-      const entry = stage.logs[i];
-      const ok = await delay(entry.delay, runId);
-      if (!ok) return;
-
-      appendLog(entry.text, entry.type);
-
-      // Hold final 100% jump for the dramatic reveal transition on stage 5
-      const fraction = (i + 1) / totalLogs;
-      let stepProgress = startProgress + (endProgress - startProgress) * fraction;
-      if (stageIndex === STAGES.length - 1 && i === totalLogs - 1) {
-        stepProgress = 99;
+        const fraction = (i + 1) / totalLogs;
+        let nextProgress = startProgress + (endProgress - startProgress) * fraction;
+        if (stageIdx === STAGES.length - 1 && i === totalLogs - 1) {
+          nextProgress = 99;
+        }
+        setProgress(nextProgress);
       }
-      setProgress(stepProgress);
+
+      await fwPromise;
+      if (runId !== state.sessionRunId) return;
+      highlightGuideStage(stage.command, 'done');
     }
 
-    await fwPromise;
-    if (runId !== state.sessionRunId) return;
-
-    state.currentStageIndex = stageIndex + 1;
-    updateStageIndicator();
-
-    if (state.currentStageIndex >= STAGES.length) {
-      await triggerPrankReveal(runId);
-    } else {
-      setProgress(endProgress);
-      setInputEnabled(true);
-    }
+    await triggerRevealAndRedirect(runId);
   }
 
   /* ------------------------------------------------------------------------
-     CINEMATIC FREEZE -> GLITCH -> 100% -> PRANK REVEAL
+     FREEZE -> GLITCH -> 100% -> PUNCHLINE REVEAL -> AUTO-REDIRECT TO SHEETS
      ------------------------------------------------------------------------ */
 
-  async function triggerPrankReveal(runId) {
-    // 1. Freeze terminal abruptly
+  async function triggerRevealAndRedirect(runId) {
+    // 1. Abrupt freeze
     state.isFrozen = true;
     document.body.classList.add('is-frozen');
-    appendLog('[+] Extraction complete. Verifying payload integrity...', 'success');
+    stageIndicator.textContent = 'OVERRIDE 100% // LAUNCHING PAYLOAD';
+    autoBadge.textContent = 'OVERRIDDEN';
 
-    if (!(await delay(550, runId))) return;
+    if (!(await delay(TIMING.freezeMs, runId))) return;
 
-    // 2. Brief dramatic screen glitch
+    // 2. Dramatic screen glitch
     document.body.classList.add('is-glitching');
-    if (!(await delay(420, runId))) return;
+    if (!(await delay(Math.round(TIMING.glitchMs * 0.45), runId))) return;
 
-    // 3. Progress hits 100%
+    // 3. Snap progress to 100%
     setProgress(100);
     statCpu.textContent = '100%';
     statMemory.textContent = '99%';
     statNetwork.textContent = '完了';
 
-    if (!(await delay(650, runId))) return;
+    if (!(await delay(Math.round(TIMING.glitchMs * 0.55), runId))) return;
 
-    // 4. End glitch and reveal the prank modal
+    // 4. Show punchline reveal modal
     document.body.classList.remove('is-glitching');
     state.isRevealed = true;
-    state.jokeIndex = 0;
-    revealJokeBox.hidden = true;
-    revealJokeText.textContent = '';
-    jokeBtn.textContent = CONFIG.reveal.primaryButtonLabel;
-
     revealOverlay.hidden = false;
     revealOverlay.setAttribute('aria-hidden', 'false');
 
-    // Trigger CSS transition on next animation frame
     window.requestAnimationFrame(() => {
       revealOverlay.classList.add('visible');
-      jokeBtn.focus();
+      openDestinationBtn.focus();
     });
+
+    // 5. Schedule automatic redirect to Google Sheets (with visible countdown & fallback link)
+    if (!CONFIG.autoRedirect || suppressAutoRedirect) {
+      redirectStatus.textContent = 'Mode pratinjau aktif. Klik tombol di bawah untuk membuka Google Sheets.';
+      return;
+    }
+
+    const redirectMs = TIMING.redirectDelayMs;
+    const deadline = Date.now() + redirectMs;
+
+    const renderCountdown = () => {
+      const remainingMs = Math.max(0, deadline - Date.now());
+      if (remainingMs <= 100) {
+        redirectStatus.textContent = CONFIG.reveal.redirectingNowText;
+      } else {
+        const seconds = (remainingMs / 1000).toFixed(1);
+        redirectStatus.textContent = `${CONFIG.reveal.redirectingPrefix} ${seconds}s...`;
+      }
+    };
+
+    renderCountdown();
+    state.countdownTimer = window.setInterval(renderCountdown, 100);
+
+    state.redirectTimer = window.setTimeout(() => {
+      if (runId !== state.sessionRunId) return;
+      clearRedirectTimers();
+      redirectStatus.textContent = CONFIG.reveal.redirectingNowText;
+      window.location.assign(CONFIG.destinationUrl);
+    }, redirectMs);
   }
 
   /* ------------------------------------------------------------------------
-     COMMAND PARSER & HANDLERS
+     REPLAY PRANK SEQUENCE
      ------------------------------------------------------------------------ */
 
-  function handleCommand(rawInput) {
-    const trimmed = rawInput.trim();
-    if (!trimmed) return;
-
-    const cmd = trimmed.toLowerCase();
-    state.history.push(trimmed);
-    state.historyCursor = state.history.length;
-
-    appendLog(`> ${trimmed}`, 'cmd');
-
-    if (cmd === 'help') {
-      appendLog('[i] Available simulation commands (run in order):', 'muted');
-      STAGES.forEach((s, idx) => {
-        const marker = idx < state.currentStageIndex
-          ? '[DONE]'
-          : idx === state.currentStageIndex
-            ? '[NEXT]'
-            : '[LOCK]';
-        appendLog(`    ${marker} ${s.command.padEnd(10, ' ')} - ${s.jaLabel}`, idx === state.currentStageIndex ? 'success' : 'normal');
-      });
-      appendLog("[i] Utility commands: help, status, clear", 'muted');
-      return;
-    }
-
-    if (cmd === 'status') {
-      const nextName = state.currentStageIndex < STAGES.length
-        ? STAGES[state.currentStageIndex].command
-        : 'none (complete)';
-      appendLog(`[i] Progress: ${state.progress}% | Completed stages: ${state.currentStageIndex}/${STAGES.length} | Next: ${nextName}`, 'muted');
-      return;
-    }
-
-    if (cmd === 'clear') {
-      terminalLog.innerHTML = '';
-      const nextName = state.currentStageIndex < STAGES.length
-        ? STAGES[state.currentStageIndex].command
-        : 'completed';
-      appendLog(`[i] Terminal buffer cleared. Current progress: ${state.progress}% (next: '${nextName}').`, 'muted');
-      return;
-    }
-
-    const stageIdx = VALID_COMMANDS.indexOf(cmd);
-    if (stageIdx === -1) {
-      const nextCmd = state.currentStageIndex < STAGES.length
-        ? STAGES[state.currentStageIndex].command
-        : 'none';
-      appendLog(`[!] Error: Unknown command '${trimmed}'.`, 'error');
-      appendLog(`[i] Valid commands: ${VALID_COMMANDS.join(', ')} (try '${nextCmd}' or 'help').`, 'muted');
-      return;
-    }
-
-    if (stageIdx < state.currentStageIndex) {
-      const nextCmd = STAGES[state.currentStageIndex].command;
-      appendLog(`[i] Stage '${cmd}' already completed. Run '${nextCmd}' to continue.`, 'warn');
-      return;
-    }
-
-    if (stageIdx > state.currentStageIndex) {
-      const requiredCmd = STAGES[state.currentStageIndex].command;
-      appendLog(`[!] Sequence violation: '${cmd}' is locked until '${requiredCmd}' completes.`, 'warn');
-      appendLog(`[i] Enter '${requiredCmd}' to advance the sequence.`, 'muted');
-      return;
-    }
-
-    // Valid next command!
-    executeStage(stageIdx);
-  }
-
-  /* ------------------------------------------------------------------------
-     RESET / REBOOT TERMINAL
-     ------------------------------------------------------------------------ */
-
-  function rebootTerminal() {
+  function replayPrank() {
     state.sessionRunId += 1;
-    state.currentStageIndex = 0;
+    clearRedirectTimers();
+
     state.progress = 0;
     state.isFrozen = false;
     state.isRevealed = false;
-    state.jokeIndex = 0;
 
     document.body.classList.remove('is-frozen', 'is-glitching');
     revealOverlay.classList.remove('visible');
     revealOverlay.setAttribute('aria-hidden', 'true');
     revealOverlay.hidden = true;
-    revealJokeBox.hidden = true;
 
     terminalLog.innerHTML = '';
-    commandInput.value = '';
-    syncInputMirror();
+    autoTypedText.textContent = '';
+    resetGuideStages();
 
     applyTelemetry({
-      cpu: [22, 34],
-      memory: [35, 45],
-      network: '待機中',
+      cpu: [32, 44],
+      memory: [42, 52],
+      network: '接続中...',
       security: 'レベル5',
       encryption: '有効'
     });
@@ -501,81 +450,26 @@
     buildMemoryGrid();
     buildFirewallGrid();
     startBackgroundLoops();
-    runBootSequence();
+    runAutoHijackSequence();
   }
 
   /* ------------------------------------------------------------------------
      EVENT LISTENERS
      ------------------------------------------------------------------------ */
 
-  commandForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (state.isBusy || state.isRevealed) return;
-    const value = commandInput.value;
-    commandInput.value = '';
-    syncInputMirror();
-    handleCommand(value);
-  });
-
-  commandInput.addEventListener('input', syncInputMirror);
-
-  commandInput.addEventListener('keydown', (e) => {
-    if (state.isBusy || state.isRevealed) return;
-
-    // History navigation (Up / Down)
-    if (e.key === 'ArrowUp') {
-      if (state.history.length === 0) return;
-      e.preventDefault();
-      state.historyCursor = Math.max(0, state.historyCursor - 1);
-      commandInput.value = state.history[state.historyCursor] || '';
-      syncInputMirror();
-    } else if (e.key === 'ArrowDown') {
-      if (state.history.length === 0) return;
-      e.preventDefault();
-      state.historyCursor = Math.min(state.history.length, state.historyCursor + 1);
-      commandInput.value = state.history[state.historyCursor] || '';
-      syncInputMirror();
-    } else if (e.key === 'Tab') {
-      // Tab autocomplete for current next command or matching command
-      e.preventDefault();
-      const val = commandInput.value.trim().toLowerCase();
-      const pool = [...VALID_COMMANDS, ...EXTRA_COMMANDS];
-      if (!val && state.currentStageIndex < STAGES.length) {
-        commandInput.value = STAGES[state.currentStageIndex].command;
-      } else {
-        const match = pool.find((c) => c.startsWith(val));
-        if (match) commandInput.value = match;
-      }
-      syncInputMirror();
-    }
-  });
-
-  // Clicking the command bar focuses input
-  commandForm.addEventListener('click', () => {
-    if (!state.isBusy && !state.isRevealed) {
-      commandInput.focus();
-    }
-  });
-
-  // Playful close button feedback
+  // Playful locked-close feedback if victim tries to click X during hijack
   mainCloseBtn.addEventListener('click', () => {
-    if (state.isBusy || state.isRevealed) return;
-    appendLog('[!] Termination denied: simulated session cannot be closed until sequence completes.', 'warn');
+    if (state.isRevealed) return;
+    appendLog('[!] Access denied: remote hijack lock active!', 'error');
   });
 
-  // Prank reveal playful follow-up button
-  jokeBtn.addEventListener('click', () => {
-    const jokes = CONFIG.reveal.humorousMessages;
-    if (!jokes || jokes.length === 0) return;
+  // Clicking the replay button cancels pending redirect and restarts
+  replayBtn.addEventListener('click', replayPrank);
 
-    revealJokeBox.hidden = false;
-    revealJokeText.textContent = jokes[state.jokeIndex % jokes.length];
-    state.jokeIndex += 1;
-    jokeBtn.textContent = CONFIG.reveal.nextJokeButtonLabel;
+  // Stop timer if user clicks the fallback link immediately
+  openDestinationBtn.addEventListener('click', () => {
+    clearRedirectTimers();
   });
-
-  // Reboot terminal button
-  rebootBtn.addEventListener('click', rebootTerminal);
 
   /* ------------------------------------------------------------------------
      BOOTSTRAP
@@ -584,7 +478,6 @@
   applyConfigStrings();
   buildMemoryGrid();
   buildFirewallGrid();
-  syncInputMirror();
   startBackgroundLoops();
-  runBootSequence();
+  runAutoHijackSequence();
 })();
